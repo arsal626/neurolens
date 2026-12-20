@@ -79,4 +79,4 @@ Trained and evaluated on the Brain Tumor MRI Dataset by Masoud Nickparvar (Kaggl
 cite it if you reuse this work. The images are not included in this repository.
 
 ## License
-Code released under the MIT license (add a LICENSE file). The dataset has its own terms.
+Code released under the MIT license.
