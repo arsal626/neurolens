@@ -49,14 +49,6 @@ uvicorn server:app --port 8000      # open http://localhost:8000
 ```
 A free Groq API key is needed for the explanations and the Q&A. The classifier and heatmap work without it, but the app expects the key at startup.
 
-## Run with Docker
-```bash
-python download_weights.py
-docker build -t neurolens .
-docker run -p 8080:8080 -e GROQ_API_KEY=your_key neurolens
-```
-The image is about 2 GB because of PyTorch. Give the container at least 2 GB of RAM (4 GB is comfortable).
-
 ## Deploy
 Any host that runs a container works (Google Cloud Run, Fly.io, Railway, Render paid tiers, or a small VPS behind Caddy/Nginx).
 Set `GROQ_API_KEY` as a secret. A per-IP rate limit (20 requests / 10 min) protects the LLM quota.
