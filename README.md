@@ -5,11 +5,6 @@ plain-language explanation grounded in published research. Low-confidence cases 
 
 > Informational output of a machine-learning model. Not a medical device; it does not provide a diagnosis.
 
-## Demo
-<!-- Add a screenshot or GIF (under 10 MB) to assets/ and uncomment: -->
-<!-- ![NeuroLens demo](assets/demo.gif) -->
-Video walkthrough: _add your LinkedIn post link here_
-
 ## What it does
 - **Classifier:** ConvNeXt-Base (glioma / meningioma / pituitary tumor / no tumor), fine-tuned in four phases.
 - **Safety rule:** answers only above a confidence threshold, and a "no tumor" answer needs extra-high confidence.
