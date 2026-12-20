@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuroLens · Explainable brain MRI analysis</title>
+<meta name="description" content="Upload a brain MRI slice for a classification, an attention heatmap and a grounded explanation. Low-confidence cases are referred for human review.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%236c8cff'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='white' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='white'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#080c1a; --bg2:#0d1328; --card:rgba(255,255,255,.045); --card-solid:#111833; --border:rgba(255,255,255,.09);
+  --text:#e9edf9; --muted:#9aa7c7; --accent:#6c8cff; --accent2:#22d3ee; --accent-ink:#0a0f24;
+  --ok:#34d399; --warn:#fbbf24; --bad:#f87171; --shadow:0 20px 60px rgba(0,0,0,.35);
+  --hero-glow:radial-gradient(60% 50% at 80% 0%,rgba(108,140,255,.28),transparent 70%),radial-gradient(50% 40% at 0% 20%,rgba(34,211,238,.16),transparent 70%);
+  --grid:rgba(255,255,255,.035);
+}
+[data-theme="light"]{
+  --bg:#f5f7fc; --bg2:#ffffff; --card:#ffffff; --card-solid:#ffffff; --border:#e2e7f2;
+  --text:#0f172a; --muted:#5a678a; --accent:#4361ee; --accent2:#0891b2; --accent-ink:#ffffff;
+  --ok:#059669; --warn:#b45309; --bad:#dc2626; --shadow:0 18px 50px rgba(30,45,90,.12);
+  --hero-glow:radial-gradient(60% 50% at 80% 0%,rgba(67,97,238,.16),transparent 70%),radial-gradient(50% 40% at 0% 20%,rgba(8,145,178,.10),transparent 70%);
+  --grid:rgba(15,23,42,.045);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--hero-glow),linear-gradient(var(--grid) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/44px 44px}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.container{width:min(1160px,92vw);margin-inline:auto}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:8px}
+
+/* header */
+header.nav{position:sticky;top:0;z-index:50;backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);background:color-mix(in srgb,var(--bg) 78%,transparent);border-bottom:1px solid var(--border)}
+.nav-in{display:flex;align-items:center;justify-content:space-between;height:68px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-.02em;font-size:1.15rem}
+.brand svg{width:30px;height:30px}
+.nav-links{display:flex;gap:6px;align-items:center}
+.nav-links a{padding:8px 14px;border-radius:10px;color:var(--muted);font-weight:500;font-size:.95rem;transition:.2s}
+.nav-links a:hover{color:var(--text);background:var(--card)}
+.icon-btn{width:40px;height:40px;border-radius:12px;border:1px solid var(--border);background:var(--card);display:grid;place-items:center;transition:.2s}
+.icon-btn:hover{border-color:var(--accent)}
+.icon-btn svg{width:18px;height:18px}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 22px;border-radius:14px;border:1px solid var(--border);background:var(--card);font-weight:600;transition:.2s}
+.btn:hover{transform:translateY(-1px);border-color:var(--accent)}
+.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none;box-shadow:0 10px 30px color-mix(in srgb,var(--accent) 40%,transparent)}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.btn.ghost{background:transparent}
+
+/* hero */
+.hero{padding:84px 0 40px;text-align:center}
+.pill-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:26px}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border:1px solid var(--border);border-radius:999px;background:var(--card);font-size:.82rem;color:var(--muted);font-weight:500}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok)}
+h1{font-size:clamp(2.2rem,5.4vw,4rem);line-height:1.08;letter-spacing:-.035em;font-weight:800;max-width:15ch;margin:0 auto 22px}
+.grad{background:linear-gradient(120deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:clamp(1.02rem,1.6vw,1.2rem);color:var(--muted);max-width:680px;margin:0 auto 34px}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:64px}
+.stat{padding:22px 18px;border:1px solid var(--border);border-radius:18px;background:var(--card);text-align:left}
+.stat b{display:block;font-size:1.9rem;letter-spacing:-.03em;font-weight:800}
+.stat span{color:var(--muted);font-size:.88rem}
+
+/* sections */
+section{padding:84px 0}
+.eyebrow{color:var(--accent);font-weight:700;font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;margin-bottom:10px}
+.sec-head{margin-bottom:34px;max-width:720px}
+h2{font-size:clamp(1.7rem,3.2vw,2.4rem);letter-spacing:-.025em;line-height:1.15;font-weight:800;margin-bottom:12px}
+.sec-head p{color:var(--muted)}
+.card{border:1px solid var(--border);border-radius:22px;background:var(--card);padding:26px;box-shadow:var(--shadow)}
+.grid-2{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:22px;align-items:start}
+
+/* upload */
+.dropzone{position:relative;border:1.5px dashed color-mix(in srgb,var(--muted) 55%,transparent);border-radius:18px;min-height:280px;display:grid;place-items:center;text-align:center;padding:22px;transition:.2s;background:color-mix(in srgb,var(--bg) 35%,transparent);cursor:pointer;overflow:hidden}
+.dropzone:hover,.dropzone.drag{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.dropzone img{max-width:100%;max-height:340px;border-radius:12px;display:block}
+.dz-icon{width:58px;height:58px;border-radius:16px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);margin:0 auto 14px}
+.dz-icon svg{width:28px;height:28px}
+.dz-title{font-weight:600}
+.dz-sub{color:var(--muted);font-size:.88rem;margin-top:4px}
+.actions{display:flex;gap:10px;margin-top:16px}
+.actions .btn{flex:1}
+.tips{list-style:none;margin-top:18px;display:grid;gap:8px;color:var(--muted);font-size:.88rem}
+.tips li{display:flex;gap:10px;align-items:flex-start}
+.tips li::before{content:"";flex:none;margin-top:8px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+
+/* result */
+.result{min-height:420px}
+.placeholder{display:grid;place-items:center;text-align:center;min-height:380px;color:var(--muted)}
+.placeholder .ring-ph{width:84px;height:84px;margin:0 auto 16px;opacity:.55}
+.badge{display:inline-flex;align-items:center;gap:8px;padding:6px 13px;border-radius:999px;font-size:.8rem;font-weight:700;letter-spacing:.02em}
+.badge i{width:8px;height:8px;border-radius:50%;background:currentColor}
+.badge.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.badge.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
+.badge.bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent)}
+.res-top{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:14px 0 22px}
+.res-title{font-size:1.7rem;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.res-sub{color:var(--muted);font-size:.9rem;margin-top:4px}
+.ring{position:relative;width:96px;height:96px;flex:none}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:9;stroke-linecap:round}
+.ring .bg{stroke:var(--border)}
+.ring .fg{stroke:url(#grad);transition:stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:1.2rem;font-weight:800}
+.bars{display:grid;gap:10px;margin-bottom:24px}
+.bar-row{display:grid;grid-template-columns:150px 1fr 48px;gap:12px;align-items:center;font-size:.88rem}
+.bar-row span:first-child{color:var(--muted)}
+.bar-row.top span:first-child{color:var(--text);font-weight:600}
+.track{height:8px;background:var(--border);border-radius:99px;overflow:hidden}
+.fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--accent2));width:0;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.bar-row:not(.top) .fill{background:color-mix(in srgb,var(--muted) 55%,transparent)}
+.bar-row b{text-align:right;font-variant-numeric:tabular-nums}
+.figs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px}
+.figs figure{border:1px solid var(--border);border-radius:16px;overflow:hidden;background:#000}
+.figs img{display:block;width:100%;aspect-ratio:1/1;object-fit:contain}
+.figs figcaption{padding:8px 12px;font-size:.78rem;color:var(--muted);background:var(--card-solid);border-top:1px solid var(--border)}
+.block-title{font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:10px}
+.prose p{margin-bottom:10px}
+.prose ul{margin:0 0 10px 20px}
+.prose strong{font-weight:700}
+.cite{display:inline-block;padding:1px 9px;margin:0 2px;border-radius:999px;font-size:.76rem;font-weight:600;color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,transparent);vertical-align:1px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{padding:6px 12px;border-radius:999px;border:1px solid var(--border);font-size:.8rem;color:var(--muted);background:transparent;transition:.2s}
+button.chip:hover{border-color:var(--accent);color:var(--text)}
+.note{margin-top:18px;padding-top:14px;border-top:1px solid var(--border);font-size:.8rem;color:var(--muted)}
+.state-card{display:grid;gap:12px}
+.state-card .res-title{font-size:1.45rem}
+.hint{padding:14px 16px;border-radius:14px;border:1px solid var(--border);background:color-mix(in srgb,var(--bg) 40%,transparent);font-size:.92rem}
+
+/* loading */
+.loading{display:grid;gap:16px;padding:6px 0}
+.skel{border-radius:12px;background:linear-gradient(90deg,var(--border),color-mix(in srgb,var(--border) 40%,transparent),var(--border));background-size:200% 100%;animation:shimmer 1.4s infinite}
+@keyframes shimmer{to{background-position:-200% 0}}
+.steps{display:grid;gap:10px;margin-top:6px}
+.step{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:.92rem;transition:.3s}
+.step i{width:20px;height:20px;border-radius:50%;border:2px solid var(--border);display:grid;place-items:center;font-style:normal;font-size:.7rem}
+.step.active{color:var(--text)}
+.step.active i{border-color:var(--accent);animation:pulse 1.2s infinite}
+.step.done i{background:var(--ok);border-color:var(--ok);color:#fff}
+@keyframes pulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 25%,transparent)}}
+
+/* ask */
+.ask-box{display:flex;gap:10px}
+.ask-box input{flex:1;min-width:0;padding:15px 18px;border-radius:14px;border:1px solid var(--border);background:color-mix(in srgb,var(--bg) 40%,transparent);color:var(--text);font:inherit}
+.ask-box input:focus{outline:none;border-color:var(--accent)}
+.ask-out{margin-top:22px}
+
+/* how it works */
+.steps-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+.how{padding:22px 18px;border:1px solid var(--border);border-radius:18px;background:var(--card);position:relative}
+.how .n{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-weight:800;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;margin-bottom:14px}
+.how h3{font-size:1rem;margin-bottom:6px}
+.how p{color:var(--muted);font-size:.88rem}
+
+/* performance */
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.metric{padding:22px;border:1px solid var(--border);border-radius:18px;background:var(--card)}
+.metric b{display:block;font-size:2rem;letter-spacing:-.03em;font-weight:800}
+.metric span{color:var(--muted);font-size:.86rem}
+.perf-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.cm{display:grid;gap:4px;margin-top:6px}
+.cm-row{display:grid;grid-template-columns:96px repeat(4,1fr);gap:4px;align-items:center}
+.cm-cell{aspect-ratio:1.5/1;display:grid;place-items:center;border-radius:8px;font-weight:700;font-size:.9rem;font-variant-numeric:tabular-nums}
+.cm-h{font-size:.72rem;color:var(--muted);text-align:center;font-weight:600}
+.cm-l{font-size:.78rem;color:var(--muted);font-weight:600}
+.axis{display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted);margin-top:8px}
+.list{display:grid;gap:10px;margin-top:6px;color:var(--muted);font-size:.9rem;list-style:none}
+.list li{display:flex;gap:10px}
+.list li::before{content:"";flex:none;margin-top:9px;width:6px;height:6px;border-radius:50%;background:var(--accent2)}
+
+footer{border-top:1px solid var(--border);padding:44px 0 56px;color:var(--muted);font-size:.86rem}
+.foot{display:grid;grid-template-columns:1.4fr 1fr;gap:30px;align-items:start}
+.foot .brand{color:var(--text);margin-bottom:10px}
+.tech{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s ease}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
+@media (max-width:980px){
+  .grid-2,.perf-grid,.foot{grid-template-columns:1fr}
+  .steps-grid{grid-template-columns:1fr 1fr}
+  .stats,.metrics{grid-template-columns:1fr 1fr}
+  .tech{justify-content:flex-start}
+  .nav-links a{display:none}
+}
+@media (max-width:560px){
+  .steps-grid,.figs{grid-template-columns:1fr}
+  .bar-row{grid-template-columns:110px 1fr 44px}
+  .hero{padding-top:56px}
+  .ask-box{flex-direction:column}
+}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="container nav-in">
+    <a class="brand" href="#top" aria-label="NeuroLens home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6c8cff"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><circle cx="16" cy="16" r="14" fill="url(#lg)"/><circle cx="16" cy="16" r="7.5" fill="none" stroke="#fff" stroke-width="2.4"/><circle cx="16" cy="16" r="2.6" fill="#fff"/></svg>
+      NeuroLens
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#analyze">Analyze</a><a href="#ask">Ask</a><a href="#how">How it works</a><a href="#performance">Performance</a>
+      <button class="icon-btn" id="theme" aria-label="Toggle light and dark theme" title="Toggle theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="container hero">
+    <div class="pill-row reveal">
+      <span class="pill"><i></i>Explainable</span><span class="pill">Refers uncertain cases to a human</span><span class="pill">Answers grounded in sources</span>
+    </div>
+    <h1 class="reveal">Brain MRI analysis that knows when to say <span class="grad">“not sure.”</span></h1>
+    <p class="lead reveal">Upload an MRI slice to get a classification, a heatmap of where the model looked, and a plain-language explanation backed by published research. Low-confidence cases are sent for review instead of guessed.</p>
+    <div class="cta reveal">
+      <a class="btn primary" href="#analyze">Analyze a scan →</a>
+      <a class="btn" href="#how">See how it works</a>
+    </div>
+    <div class="stats reveal" id="hero-stats">
+      <div class="stat"><b id="s-acc">—</b><span>Accuracy on a de-duplicated test set</span></div>
+      <div class="stat"><b>4</b><span>Classes: glioma, meningioma, pituitary, none</span></div>
+      <div class="stat"><b id="s-miss">—</b><span>Tumors missed as “no tumor” with the safety rule</span></div>
+      <div class="stat"><b>Grad-CAM</b><span>Attention heatmap with every result</span></div>
+    </div>
+  </div>
+
+  <section id="analyze">
+    <div class="container">
+      <div class="sec-head reveal"><div class="eyebrow">Analyze</div><h2>Upload a scan</h2><p>Use a single grayscale MRI slice. The result appears on the right in a few seconds.</p></div>
+      <div class="grid-2">
+        <div class="card reveal">
+          <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload an MRI image">
+            <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
+            <div id="dz-empty">
+              <div class="dz-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></div>
+              <div class="dz-title">Drop an MRI slice here, or click to browse</div>
+              <div class="dz-sub">PNG, JPG or WebP · up to 10 MB</div>
+            </div>
+            <img id="preview" alt="Preview of the uploaded scan" hidden>
+          </div>
+          <div class="actions">
+            <button class="btn primary" id="analyze-btn" disabled>Analyze scan</button>
+            <button class="btn ghost" id="clear-btn" hidden>Clear</button>
+          </div>
+          <ul class="tips">
+            <li>Grayscale brain MRI slices work best. Colour photos are rejected.</li>
+            <li>The model was trained on one public dataset and may struggle with other scanners or sequences.</li>
+            <li>Please do not upload images that could identify a patient.</li>
+          </ul>
+        </div>
+        <div class="card result reveal" id="result" aria-live="polite">
+          <div class="placeholder" id="r-empty">
+            <div>
+              <svg class="ring-ph" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="32" cy="32" r="26"/><circle cx="32" cy="32" r="15"/><circle cx="32" cy="32" r="4" fill="currentColor"/></svg>
+              <div style="font-weight:600;color:var(--text)">Your result will appear here</div>
+              <div style="font-size:.9rem;margin-top:4px">Prediction · confidence · heatmap · explanation</div>
+            </div>
+          </div>
+          <div id="r-loading" hidden></div>
+          <div id="r-body" hidden></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="ask">
+    <div class="container">
+      <div class="sec-head reveal"><div class="eyebrow">Ask</div><h2>Ask about the research</h2><p>Answers are written only from the knowledge base behind this tool and cite their sections. If the answer is not there, it says so.</p></div>
+      <div class="card reveal">
+        <div class="ask-box">
+          <input id="q" type="text" maxlength="400" placeholder="e.g. Why is transfer learning used for brain MRI?" aria-label="Your question">
+          <button class="btn primary" id="ask-btn">Ask</button>
+        </div>
+        <div class="chips" id="suggest"></div>
+        <div class="ask-out" id="ask-out" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="container">
+      <div class="sec-head reveal"><div class="eyebrow">How it works</div><h2>Built to be cautious</h2><p>Every image passes through the same pipeline, and the system is designed to decline rather than guess.</p></div>
+      <div class="steps-grid">
+        <div class="how reveal"><div class="n">1</div><h3>Check</h3><p>Files are validated for format and size. Colour photos and tiny images are rejected.</p></div>
+        <div class="how reveal"><div class="n">2</div><h3>Classify</h3><p>A ConvNeXt-Base network separates glioma, meningioma, pituitary tumor and no-tumor slices.</p></div>
+        <div class="how reveal"><div class="n">3</div><h3>Apply the safety rule</h3><p>Low-confidence results are referred to a human, and a “no tumor” result needs extra-high confidence.</p></div>
+        <div class="how reveal"><div class="n">4</div><h3>Show attention</h3><p>Grad-CAM highlights the regions that influenced the decision so it can be inspected.</p></div>
+        <div class="how reveal"><div class="n">5</div><h3>Explain with sources</h3><p>A language model explains the result using only retrieved passages and cites them.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="performance">
+    <div class="container">
+      <div class="sec-head reveal"><div class="eyebrow">Performance</div><h2>Measured on held-out data</h2><p>Numbers come from a test set that was cleaned of duplicate images and never used to choose the model.</p></div>
+      <div class="metrics reveal" id="metrics"></div>
+      <div class="perf-grid">
+        <div class="card reveal"><div class="block-title">Confusion matrix</div><div id="cm"></div><div class="axis"><span>Rows: true class</span><span>Columns: predicted</span></div></div>
+        <div class="card reveal"><div class="block-title">Recall by class</div><div class="bars" id="recall" style="margin-bottom:18px"></div>
+          <div class="block-title">Scope and limitations</div>
+          <ul class="list" id="limits"></ul></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="container foot">
+    <div>
+      <div class="brand">NeuroLens</div>
+      <p>NeuroLens shows the output of a machine-learning model for information only. It is not a medical device, does not provide a diagnosis, and must not be used for clinical decisions. Only a qualified clinician can interpret a brain MRI. Do not upload images that identify a patient.</p>
+    </div>
+    <div class="tech"><span class="chip">PyTorch</span><span class="chip">ConvNeXt</span><span class="chip">Grad-CAM</span><span class="chip">LangGraph</span><span class="chip">Hybrid retrieval</span><span class="chip">FastAPI</span></div>
+  </div>
+</footer>
+
+<script>
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pct = (x, d = 0) => (x * 100).toFixed(d) + "%";
+const TITLES = {glioma:"Glioma", meningioma:"Meningioma", notumor:"No tumor", pituitary:"Pituitary"};
+
+/* ---------- tiny, safe markdown + citation chips ---------- */
+function inline(t){
+  return t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+          .replace(/\[([^\]]{2,90})\]/g, '<span class="cite">$1</span>');
+}
+function md(text){
+  let html = "", list = false;
+  for (const raw of esc(text).split("\n")){
+    const l = raw.trim(), m = l.match(/^[-*•]\s+(.*)$/);
+    if (m){ if (!list){ html += "<ul>"; list = true; } html += "<li>" + inline(m[1]) + "</li>"; }
+    else { if (list){ html += "</ul>"; list = false; } if (l) html += "<p>" + inline(l) + "</p>"; }
+  }
+  return html + (list ? "</ul>" : "");
+}
+
+/* ---------- API ---------- */
+async function api(path, opts){
+  let res;
+  try { res = await fetch(path, opts); }
+  catch (e){ throw new Error("Could not reach the server. Check your connection and try again."); }
+  if (!res.ok){
+    let msg = "Something went wrong. Please try again.";
+    try { const j = await res.json(); if (j.detail) msg = typeof j.detail === "string" ? j.detail : msg; } catch (e) {}
+    throw new Error(msg);
+  }
+  return res.json();
+}
+
+/* ---------- theme ---------- */
+(function theme(){
+  const root = document.documentElement;
+  try { const saved = localStorage.getItem("nl-theme"); if (saved) root.dataset.theme = saved; } catch (e) {}
+  $("#theme").addEventListener("click", () => {
+    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    try { localStorage.setItem("nl-theme", root.dataset.theme); } catch (e) {}
+  });
+})();
+
+/* ---------- reveal on scroll ---------- */
+(function reveal(){
+  const els = document.querySelectorAll(".reveal");
+  if (!("IntersectionObserver" in window)){ els.forEach(e => e.classList.add("in")); return; }
+  const io = new IntersectionObserver(entries => entries.forEach(en => {
+    if (en.isIntersecting){ en.target.classList.add("in"); io.unobserve(en.target); }
+  }), {threshold: .12});
+  els.forEach(e => io.observe(e));
+})();
+
+/* ---------- upload ---------- */
+let currentFile = null, previewURL = null;
+const dz = $("#dropzone"), fileInput = $("#file"), analyzeBtn = $("#analyze-btn"), clearBtn = $("#clear-btn");
+
+function setFile(f){
+  if (!f) return;
+  if (!/^image\/(png|jpeg|webp)$/.test(f.type)){ showState("bad", "Unsupported file", "Please choose a PNG, JPG or WebP image."); return; }
+  if (f.size > 10 * 1024 * 1024){ showState("bad", "File too large", "Please choose an image under 10 MB."); return; }
+  currentFile = f;
+  if (previewURL) URL.revokeObjectURL(previewURL);
+  previewURL = URL.createObjectURL(f);
+  $("#preview").src = previewURL; $("#preview").hidden = false; $("#dz-empty").hidden = true;
+  analyzeBtn.disabled = false; clearBtn.hidden = false;
+  showPanel("empty");
+}
+function clearFile(){
+  currentFile = null; fileInput.value = "";
+  $("#preview").hidden = true; $("#preview").removeAttribute("src"); $("#dz-empty").hidden = false;
+  analyzeBtn.disabled = true; clearBtn.hidden = true; showPanel("empty");
+}
+dz.addEventListener("click", () => fileInput.click());
+dz.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); fileInput.click(); } });
+fileInput.addEventListener("change", () => setFile(fileInput.files[0]));
+["dragenter", "dragover"].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add("drag"); }));
+["dragleave", "drop"].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove("drag"); }));
+dz.addEventListener("drop", e => setFile(e.dataTransfer && e.dataTransfer.files[0]));
+clearBtn.addEventListener("click", clearFile);
+
+/* ---------- result panel ---------- */
+function showPanel(which){
+  $("#r-empty").hidden = which !== "empty";
+  $("#r-loading").hidden = which !== "loading";
+  $("#r-body").hidden = which !== "body";
+}
+function showState(kind, title, text, extra = ""){
+  const label = {ok:"Result", warn:"Needs human review", bad:"Cannot analyze"}[kind];
+  $("#r-body").innerHTML = `<div class="state-card">
+      <span class="badge ${kind}"><i></i>${label}</span>
+      <div class="res-title">${esc(title)}</div>
+      <div class="hint">${esc(text)}</div>${extra}
+      <div class="note">Informational output only. Not a diagnosis.</div></div>`;
+  showPanel("body");
+}
+let stepTimer = null;
+const STEPS = ["Checking the image", "Running the classifier", "Generating the heatmap", "Preparing the explanation"];
+function startLoading(){
+  $("#r-loading").innerHTML = `<div class="loading"><div class="skel" style="height:26px;width:42%"></div>
+    <div class="skel" style="height:14px;width:70%"></div><div class="skel" style="height:150px"></div>
+    <div class="steps">${STEPS.map((s, i) => `<div class="step" data-i="${i}"><i>${i + 1}</i>${s}</div>`).join("")}</div></div>`;
+  showPanel("loading");
+  let i = 0;
+  const tick = () => document.querySelectorAll(".step").forEach((el, k) => {
+    el.classList.toggle("done", k < i); el.classList.toggle("active", k === i);
+  });
+  tick();
+  clearInterval(stepTimer);
+  stepTimer = setInterval(() => { i = Math.min(i + 1, STEPS.length - 1); tick(); }, 1400);
+}
+function stopLoading(){ clearInterval(stepTimer); stepTimer = null; }
+
+function ringSVG(p){
+  const C = 2 * Math.PI * 42;
+  return `<div class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6c8cff"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs>
+    <circle class="bg" cx="50" cy="50" r="42"/><circle class="fg" cx="50" cy="50" r="42" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}" data-target="${(C * (1 - p)).toFixed(1)}"/></svg><b>${pct(p)}</b></div>`;
+}
+function renderAnswered(r){
+  const p = r.prediction;
+  const rows = Object.entries(p.probs).sort((a, b) => b[1] - a[1]);
+  const bars = rows.map(([k, v], i) => `<div class="bar-row ${i === 0 ? "top" : ""}"><span>${esc(TITLES[k] || k)}</span>
+      <div class="track"><div class="fill" data-w="${(v * 100).toFixed(1)}"></div></div><b>${pct(v)}</b></div>`).join("");
+  const sources = (r.sources || []).map(s => `<span class="chip">${esc(s)}</span>`).join("");
+  const sub = p.label === "notumor"
+    ? "The model found no tumor pattern. This does not rule out disease."
+    : "Predicted class with the model’s confidence.";
+  $("#r-body").innerHTML = `
+    <span class="badge ok"><i></i>Confident result</span>
+    <div class="res-top"><div><div class="res-title">${esc(p.title)}</div><div class="res-sub">${esc(sub)}</div></div>${ringSVG(p.confidence)}</div>
+    <div class="bars">${bars}</div>
+    <div class="figs">
+      <figure><img alt="Uploaded scan" src="${esc(previewURL || "")}"><figcaption>Scan</figcaption></figure>
+      <figure><img alt="Grad-CAM heatmap of the regions that influenced the prediction" src="${esc(r.heatmap)}"><figcaption>Model attention (Grad-CAM)</figcaption></figure>
+    </div>
+    <div class="block-title">Explanation</div>
+    <div class="prose">${md(r.explanation)}</div>
+    ${sources ? `<div class="chips">${sources}</div>` : ""}
+    <div class="note">Informational output only. Not a diagnosis. The heatmap shows what influenced the model, not where a tumor is.</div>`;
+  showPanel("body");
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.querySelectorAll("#r-body .fill").forEach(f => f.style.width = f.dataset.w + "%");
+    document.querySelectorAll("#r-body .ring .fg").forEach(c => c.style.strokeDashoffset = c.dataset.target);
+  }));
+}
+
+analyzeBtn.addEventListener("click", async () => {
+  if (!currentFile) return;
+  analyzeBtn.disabled = true; startLoading();
+  const fd = new FormData(); fd.append("file", currentFile);
+  try {
+    const r = await api("/api/analyze", {method: "POST", body: fd});
+    stopLoading();
+    if (r.status === "answered") renderAnswered(r);
+    else if (r.status === "referred")
+      showState("warn", "The model is not confident enough", r.message,
+        `<div class="hint"><b>Why:</b> ${esc(r.reason || "Confidence was too low.")}.<br>Please have this scan reviewed by a qualified radiologist. No prediction is shown, on purpose.</div>`);
+    else showState("bad", "This image can’t be analyzed", r.message || "Unsupported image.");
+  } catch (e){
+    stopLoading(); showState("bad", "Something went wrong", e.message);
+  } finally { analyzeBtn.disabled = !currentFile; }
+});
+
+/* ---------- ask ---------- */
+const SUGGESTIONS = ["Why is transfer learning used for brain MRI?", "What did Cheng et al. report?", "Which MRI modalities are used for brain tumor imaging?", "What is data augmentation and why is it used?"];
+$("#suggest").innerHTML = SUGGESTIONS.map(s => `<button class="chip" type="button">${esc(s)}</button>`).join("");
+$("#suggest").addEventListener("click", e => { if (e.target.matches("button.chip")){ $("#q").value = e.target.textContent; ask(); } });
+$("#q").addEventListener("keydown", e => { if (e.key === "Enter") ask(); });
+$("#ask-btn").addEventListener("click", ask);
+async function ask(){
+  const q = $("#q").value.trim(), out = $("#ask-out");
+  if (!q) return;
+  $("#ask-btn").disabled = true;
+  out.innerHTML = `<div class="loading"><div class="skel" style="height:16px;width:90%"></div><div class="skel" style="height:16px;width:75%"></div><div class="skel" style="height:16px;width:60%"></div></div>`;
+  try {
+    const r = await api("/api/ask", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question: q})});
+    const src = (r.sources || []).map(s => `<span class="chip">${esc(s)}</span>`).join("");
+    out.innerHTML = `<div class="prose">${md(r.answer)}</div>${src ? `<div class="chips">${src}</div>` : ""}
+      ${r.grounded ? "" : `<div class="note">No matching passage was found in the knowledge base.</div>`}`;
+  } catch (e){ out.innerHTML = `<div class="hint">${esc(e.message)}</div>`; }
+  finally { $("#ask-btn").disabled = false; }
+}
+
+/* ---------- performance section ---------- */
+function renderInfo(m){
+  $("#s-acc").textContent = pct(m.accuracy, 1);
+  $("#s-miss").textContent = `${m.safety.missed_without_rule} → ${m.safety.missed_with_rule}`;
+  $("#metrics").innerHTML = [
+    [pct(m.accuracy, 1), `Accuracy · ${m.n_test.toLocaleString()} test images`],
+    [m.macro_f1.toFixed(3), "Macro F1-score"],
+    [m.ece.toFixed(3), "Calibration error (ECE, lower is better)"],
+    [`${m.safety.referral_rate_pct}%`, "Cases referred to a human by the safety rule"],
+  ].map(([b, s]) => `<div class="metric"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
+
+  const maxRow = m.confusion.map(r => Math.max(...r, 1));
+  const head = `<div class="cm-row"><span></span>${m.classes.map(c => `<span class="cm-h">${esc(TITLES[c] || c)}</span>`).join("")}</div>`;
+  const rows = m.confusion.map((r, i) => `<div class="cm-row"><span class="cm-l">${esc(TITLES[m.classes[i]] || m.classes[i])}</span>${
+    r.map((v, j) => {
+      const a = (v / Math.max(r.reduce((x, y) => x + y, 0), 1));
+      const diag = i === j;
+      const bg = diag ? `color-mix(in srgb, var(--accent) ${Math.round(25 + a * 60)}%, transparent)`
+                      : `color-mix(in srgb, var(--bad) ${Math.round(a * 220)}%, transparent)`;
+      return `<div class="cm-cell" style="background:${bg}" title="${esc(m.classes[i])} → ${esc(m.classes[j])}">${v}</div>`;
+    }).join("")}</div>`).join("");
+  $("#cm").innerHTML = `<div class="cm">${head}${rows}</div>`;
+
+  $("#recall").innerHTML = m.classes.map(c => `<div class="bar-row top"><span>${esc(TITLES[c] || c)}</span>
+      <div class="track"><div class="fill" style="width:${(m.recall[c] * 100).toFixed(1)}%"></div></div><b>${pct(m.recall[c], 1)}</b></div>`).join("");
+
+  const cl = m.cleaning || {}, items = [];
+  if (cl.train_removed_leak) items.push(`Evaluation set was de-duplicated: ${cl.train_removed_leak} training images that duplicated test images were removed before retraining.`);
+  items.push("Trained and tested on one public dataset. Slices from the same patient may appear on both sides of a split, so real-world accuracy is likely lower.");
+  items.push("Glioma has the lowest recall. Not validated clinically, on other scanners, or on other MRI sequences.");
+  items.push("The safety-rule figures come from small counts on one test set and are indicative only.");
+  $("#limits").innerHTML = items.map(t => `<li>${esc(t)}</li>`).join("");
+}
+api("/api/model-info").then(renderInfo).catch(() => {
+  $("#metrics").innerHTML = `<div class="metric"><b>—</b><span>Model details are unavailable right now.</span></div>`;
+});
+</script>
+</body>
+</html>

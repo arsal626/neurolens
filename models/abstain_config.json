@@ -1,0 +1,13 @@
+{
+  "global_threshold": 0.6,
+  "notumor_min_conf": 0.95,
+  "chosen_on": "validation",
+  "target_accuracy_on_answered": 0.99,
+  "classes": [
+    "glioma",
+    "meningioma",
+    "notumor",
+    "pituitary"
+  ],
+  "rule": "answer only if confidence >= global_threshold, and a 'notumor' answer additionally needs confidence >= notumor_min_conf; otherwise refer to a human"
+}

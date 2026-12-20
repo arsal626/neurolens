@@ -1,0 +1,85 @@
+{
+  "run": "convnext_clean_seed42",
+  "note": "Training was interrupted by the Colab GPU limit during the last phase (D_low_lr, epoch 24/30). Evaluated the best checkpoint by validation accuracy saved up to that point.",
+  "cleaning": {
+    "groups": 5869,
+    "conflict_groups": 2,
+    "conflict_images_dropped": 10,
+    "train_removed_leak": 781,
+    "test_removed_repeat": 202,
+    "train_removed_repeat": 340
+  },
+  "sizes": {
+    "train": 3803,
+    "val": 672,
+    "test": 1392
+  },
+  "val_acc_of_checkpoint": 0.9851190476190477,
+  "test_acc_no_tta": 0.9454022988505747,
+  "test_acc_tta": null,
+  "report_no_tta": {
+    "glioma": {
+      "precision": 0.9308510638297872,
+      "recall": 0.9210526315789473,
+      "f1-score": 0.9259259259259259,
+      "support": 380.0
+    },
+    "meningioma": {
+      "precision": 0.9366754617414248,
+      "recall": 0.9268929503916449,
+      "f1-score": 0.931758530183727,
+      "support": 383.0
+    },
+    "notumor": {
+      "precision": 0.9098360655737705,
+      "recall": 0.9694323144104804,
+      "f1-score": 0.9386892177589852,
+      "support": 229.0
+    },
+    "pituitary": {
+      "precision": 0.989821882951654,
+      "recall": 0.9725,
+      "f1-score": 0.9810844892812106,
+      "support": 400.0
+    },
+    "accuracy": 0.9454022988505747,
+    "macro avg": {
+      "precision": 0.9417961185241592,
+      "recall": 0.9474694740952683,
+      "f1-score": 0.9443645407874622,
+      "support": 1392.0
+    },
+    "weighted avg": {
+      "precision": 0.9459420390081466,
+      "recall": 0.9454022988505747,
+      "f1-score": 0.9454806002094188,
+      "support": 1392.0
+    }
+  },
+  "confusion_matrix_no_tta": [
+    [
+      350,
+      15,
+      15,
+      0
+    ],
+    [
+      17,
+      355,
+      7,
+      4
+    ],
+    [
+      2,
+      5,
+      222,
+      0
+    ],
+    [
+      7,
+      4,
+      0,
+      389
+    ]
+  ]
+}

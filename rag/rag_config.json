@@ -1,0 +1,12 @@
+{
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "chunking": "B",
+  "chunk_size": 800,
+  "chunk_overlap": 100,
+  "index_dir": ,
+  "relevance_cutoff": 0.54,
+  "hit_at_1": 0.71,
+  "hit_at_3": 0.86,
+  "n_eval_questions": 14,
+  "note": "cutoff estimated from a small question set; re-check when the knowledge base grows"
+}
